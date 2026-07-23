@@ -1,0 +1,4 @@
+# The engine and nn library have ZERO dependencies (pure Python).
+# These are only for the training demo's dataset and the test runner.
+scikit-learn>=1.3
+pytest>=7.0
