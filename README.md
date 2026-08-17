@@ -1,9 +1,9 @@
-# micrograd-nn — Autograd Engine & Neural Net from Scratch
+# micrograd-nn: autograd engine and neural net from scratch
 
-A tiny **reverse-mode automatic-differentiation engine** and a neural-network
-library built on top of it — **no PyTorch, no TensorFlow, no NumPy in the engine**.
-It exists to show that backpropagation is not magic: it's the chain rule applied
-over a computation graph, in ~90 lines.
+A small reverse-mode automatic differentiation engine, plus a neural network
+library on top of it. No PyTorch, no TensorFlow, and no NumPy inside the engine
+itself. The engine is about 90 lines, which is roughly the point: backprop is
+the chain rule applied over a computation graph, and not much else.
 
 ## The idea
 
@@ -19,20 +19,22 @@ c.backward()          # reverse-mode autodiff
 print(a.grad, b.grad) # -3.0  -4.0   (dc/da, dc/db)
 ```
 
-`backward()` topologically sorts the graph and applies each operation's local
-gradient in reverse — exactly what a deep-learning framework does under the hood.
+`backward()` topologically sorts the graph, then applies each operation's local
+gradient in reverse. That's what a real framework is doing underneath.
 
 ## Building a network on it
 
-Because every op flows through `Value`, a neural net gets gradients for free:
+Since every operation goes through `Value`, a network gets its gradients for
+free:
 
 ```python
 from micrograd.nn import MLP
 model = MLP(2, [16, 16, 1])   # 2 -> 16 -> 16 -> 1, tanh hidden, linear out
 ```
 
-`train.py` trains this on the **two-moons** dataset (not linearly separable, so it
-forces a real non-linear boundary), using only our engine for gradients:
+`train.py` trains that on two-moons, which isn't linearly separable so the model
+has to learn a genuinely non-linear boundary. Gradients come only from this
+engine:
 
 ```
 MLP with 337 parameters
@@ -42,44 +44,41 @@ step  90   loss 0.0130   accuracy 100.0%
 final training accuracy: 100.0%
 ```
 
-## Correctness — gradient checking
+## Gradient checking
 
-The engine is validated the way autodiff always should be: **analytic gradients vs.
-central finite differences**. From [`tests/test_engine.py`](tests/test_engine.py):
+The engine is checked the way autodiff always should be, analytic gradients
+against central finite differences. From
+[`tests/test_engine.py`](tests/test_engine.py):
 
 ```python
 # f(x) = tanh(2x + 1) * exp(x) + x^3 / (x + 5)
-# autograd's x.grad matches (f(x+h) - f(x-h)) / 2h to 1e-3
+# x.grad matches (f(x+h) - f(x-h)) / 2h to 1e-3
 ```
 
-Plus hand-checked derivatives (`d/dx x^2 = 2x`), chain rule, and gradient
-accumulation when a value is reused.
+There are also hand-checked derivatives (d/dx x^2 = 2x), the chain rule, and
+gradient accumulation when a value is used more than once. That last one is the
+easiest to get wrong: if you assign instead of accumulate, anything reused in
+the graph silently gets the wrong gradient.
 
 ## Run it
 
 ```bash
-pip install -r requirements.txt   # only for the demo's dataset + pytest
-python train.py                   # train the net on two-moons
-pytest -q                         # 10 tests: gradient checks + training
+pip install -r requirements.txt   # only for the demo dataset and pytest
+python train.py                   # train on two-moons
+pytest -q                         # 10 tests
 ```
 
 ## Layout
 
 ```
-micrograd/engine.py   the Value autograd engine (zero dependencies)
+micrograd/engine.py   the Value autograd engine (no dependencies)
 micrograd/nn.py       Neuron / Layer / MLP built on Value
-train.py              trains an MLP on two-moons using only our engine
-tests/                gradient checks (engine) + learning test (nn)
+train.py              trains an MLP on two-moons
+tests/                gradient checks (engine) + a learning test (nn)
 ```
-
-## Why this matters
-
-Anyone can call `loss.backward()` in PyTorch. Building the engine that *makes*
-`backward()` work — the graph, the topological order, each op's local derivative —
-is what shows you actually understand how neural networks learn.
 
 ## Roadmap
 
-- [ ] Tensor-valued `Value` (vectorise with NumPy for speed)
+- [ ] Tensor-valued `Value`, vectorised with NumPy for speed
 - [ ] More ops: softmax, cross-entropy, batch norm
-- [ ] An SGD/Adam optimiser class and a graph visualiser
+- [ ] An SGD/Adam optimiser class, and a graph visualiser
